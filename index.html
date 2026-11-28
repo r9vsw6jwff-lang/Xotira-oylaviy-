@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Семейное облако</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Шрифт Inter для чёткого отображения кириллицы и латиницы -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000000;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        /* Пульсирующее внешнее кольцо при активном прослушивании */
+        @keyframes pulseRing {
+            0% {
+                transform: scale(0.96);
+                opacity: 0.8;
+            }
+            70% {
+                transform: scale(1.24);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(1.24);
+                opacity: 0;
+            }
+        }
+
+        .voice-ring-active {
+            animation: pulseRing 1.35s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+        }
+
+        /* Режим крупного интерфейса для Alimjon и Dilbar */
+        body.large-ui .room-title {
+            font-size: 2.25rem;
+            line-height: 2.5rem;
+        }
+
+        body.large-ui .room-path {
+            font-size: 1.35rem;
+            line-height: 1.75rem;
+        }
+
+        body.large-ui .room-action-btn {
+            font-size: 1.875rem;
+            line-height: 2.25rem;
+            padding-top: 1.5rem;
+            padding-bottom: 1.5rem;
+        }
+
+        body.large-ui .room-logout-btn {
+            font-size: 1.35rem;
+            padding: 0.9rem 1.5rem;
+        }
+
+        body.large-ui .room-tab-btn {
+            font-size: 1.5rem;
+            line-height: 2rem;
+            padding-top: 1.15rem;
+            padding-bottom: 1.15rem;
+        }
+
+        body.large-ui .room-section-title {
+            font-size: 1.75rem;
+            line-height: 2.1rem;
+        }
+
+        body.large-ui .room-voice-btn {
+            width: 9rem;
+            height: 9rem;
+        }
+
+        body.large-ui .room-voice-ring {
+            width: 9rem;
+            height: 9rem;
+        }
+
+        body.large-ui .room-voice-icon {
+            width: 4rem;
+            height: 4rem;
+        }
+
+        body.large-ui .room-voice-label {
+            font-size: 1.65rem;
+            line-height: 2.1rem;
+        }
+
+        body.large-ui .room-reply-text {
+            font-size: 1.6rem;
+            line-height: 2.2rem;
+        }
+
+        body.large-ui .room-card-title {
+            font-size: 1.45rem;
+            line-height: 1.85rem;
+        }
+
+        body.large-ui .room-card-meta {
+            font-size: 1.15rem;
+            line-height: 1.55rem;
+        }
+
+        body.large-ui .room-card-delete {
+            font-size: 1.25rem;
+            padding-top: 0.85rem;
+            padding-bottom: 0.85rem;
+        }
+    </style>
+</head>
+<body class="bg-black text-white min-h-screen flex flex-col justify-center selection:bg-green-500 selection:text-black">
+
+    <!-- Всплывающее уведомление без использования alert() -->
+    <div id="message-box" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden w-11/12 max-w-md pointer-events-none">
+        <div id="message-text" class="bg-zinc-900 border-2 border-green-500 text-white text-lg sm:text-xl font-bold text-center py-3.5 px-5 rounded-2xl shadow-2xl"></div>
+    </div>
+
+    <!-- =========================================================
+         ЭКРАН 1: ВХОД (ТОЛЬКО ПОЛЕ ВВОДА И ЗЕЛЁНАЯ КНОПКА "ВХОД")
+         ========================================================= -->
+    <main id="login-screen" class="w-full max-w-md mx-auto px-6 py-10 flex flex-col items-center">
+        <!-- Поле ввода имени без заголовка "Имя" над ним -->
+        <input
+            type="text"
+            id="name-input"
+            autocomplete="off"
+            autocapitalize="words"
+            placeholder="Имя"
+            aria-label="Имя"
+            class="w-full bg-white text-black text-2xl sm:text-3xl font-bold text-center py-4 px-5 rounded-2xl border-2 border-zinc-300 focus:border-green-500 focus:outline-none mb-5 placeholder:text-zinc-500"
+        >
+
+        <!-- Блок кода доступа ТОЛЬКО для имени Dilshod / дильшод -->
+        <div id="code-block" class="w-full hidden flex-col items-center mb-5">
+            <input
+                type="password"
+                id="code-input"
+                autocomplete="off"
+                placeholder="Код доступа"
+                aria-label="Код доступа"
+                class="w-full bg-white text-black text-2xl font-bold text-center py-4 px-5 rounded-2xl border-2 border-green-500 focus:outline-none placeholder:text-zinc-500"
+            >
+        </div>
+
+        <!-- Зелёная кнопка Вход / Подтвердить -->
+        <button
+            id="login-btn"
+            type="button"
+            onclick="handleLogin()"
+            class="w-full bg-green-600 hover:bg-green-500 active:bg-green-700 text-white font-extrabold text-2xl sm:text-3xl py-4 px-6 rounded-2xl transition-transform active:scale-95 cursor-pointer"
+        >
+            Вход
+        </button>
+
+        <!-- Кнопка Назад на шаге ввода кода для Dilshod -->
+        <button
+            id="back-btn"
+            type="button"
+            onclick="handleBackFromCode()"
+            class="hidden w-full mt-3 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-semibold text-lg py-3.5 px-6 rounded-2xl border border-zinc-700 cursor-pointer"
+        >
+            Назад
+        </button>
+
+        <!-- Сообщение об ошибке красным текстом -->
+        <div id="login-error-box" class="hidden w-full mt-5 bg-zinc-950 border-2 border-red-500 text-red-400 font-bold text-base sm:text-lg text-center py-3.5 px-4 rounded-2xl"></div>
+    </main>
+
+    <!-- =========================================================
+         ЭКРАН 2: ИЗОЛИРОВАННАЯ КОМНАТА ПОЛЬЗОВАТЕЛЯ
+         ========================================================= -->
+    <section id="room-screen" class="hidden w-full max-w-4xl mx-auto px-5 py-7 flex-col min-h-screen">
+        <!-- Шапка комнаты: имя пользователя, путь /<Имя>/ и кнопка Выйти -->
+        <header class="flex flex-wrap items-center justify-between gap-4 pb-5 mb-6 border-b border-zinc-800">
+            <div>
+                <h1 id="folder-title" class="room-title text-2xl font-extrabold text-white">Dilbar</h1>
+                <p id="server-path-title" class="room-path text-base font-semibold text-green-400 mt-1">Папка: /Dilbar/</p>
+            </div>
+
+            <button
+                id="logout-btn"
+                type="button"
+                onclick="handleLogout()"
+                class="room-logout-btn bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-base py-3 px-5 rounded-xl border border-zinc-700 cursor-pointer"
+            >
+                Выйти
+            </button>
+        </header>
+
+        <!-- Скрытый выбор файлов (фото и видео) -->
+        <input
+            type="file"
+            id="file-picker"
+            multiple
+            accept="image/*,video/*"
+            class="hidden"
+        >
+
+        <!-- Зелёная кнопка Опубликовать -->
+        <button
+            id="publish-btn"
+            type="button"
+            class="room-action-btn w-full bg-green-600 hover:bg-green-500 active:bg-green-700 text-white font-extrabold text-xl py-4 px-6 rounded-2xl mb-6 transition-transform active:scale-95 cursor-pointer"
+        >
+            Опубликовать
+        </button>
+
+        <!-- Раздельные вкладки просмотра: Фотографии и Видео -->
+        <div class="grid grid-cols-2 gap-3 mb-7">
+            <button
+                id="tab-photos-btn"
+                type="button"
+                class="room-tab-btn bg-green-600 text-white font-extrabold text-base sm:text-lg py-3.5 px-4 rounded-2xl transition-colors cursor-pointer"
+            >
+                Фотографии (<span id="photos-count">0</span>)
+            </button>
+            <button
+                id="tab-videos-btn"
+                type="button"
+                class="room-tab-btn bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700 font-bold text-base sm:text-lg py-3.5 px-4 rounded-2xl transition-colors cursor-pointer"
+            >
+                Видео (<span id="videos-count">0</span>)
+            </button>
+        </div>
+
+        <!-- Заголовок текущего раздела -->
+        <h2 id="active-tab-title" class="room-section-title text-lg sm:text-xl font-bold text-white mb-5">
+            Опубликованные фотографии
+        </h2>
+
+        <!-- Пустое состояние -->
+        <div id="empty-state" class="hidden bg-zinc-950 border border-zinc-800 rounded-2xl py-12 px-6 text-center mb-7">
+            <p id="empty-state-text" class="text-base sm:text-lg text-zinc-400 font-medium">
+                В этом разделе пока нет файлов
+            </p>
+        </div>
+
+        <!-- Сетка файлов выбранного раздела -->
+        <div id="media-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8"></div>
+
+        <!-- Круглый голосовой помощник (без текстового поля вопроса и без кнопки ручной озвучки) -->
+        <div id="ai-assistant-section" class="mt-auto pt-4 flex flex-col items-center">
+            <div class="relative flex items-center justify-center">
+                <span
+                    id="voice-visual-ring"
+                    aria-hidden="true"
+                    class="room-voice-ring pointer-events-none absolute w-28 h-28 sm:w-32 sm:h-32 rounded-full border-4 border-green-400 opacity-0 transition-opacity duration-200"
+                ></span>
+
+                <button
+                    id="voice-assistant-btn"
+                    type="button"
+                    aria-label="Голосовой помощник"
+                    class="room-voice-btn relative z-10 w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-green-600 hover:bg-green-500 active:bg-green-700 text-white border-4 border-green-300/70 shadow-lg shadow-green-600/25 flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer"
+                >
+                    <svg id="mic-icon" class="room-voice-icon w-12 h-12 sm:w-14 sm:h-14 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                        <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="19" x2="12" y2="23"></line>
+                        <line stroke-linecap="round" stroke-linejoin="round" x1="8" y1="23" x2="16" y2="23"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Подпись статуса круглого логотипа -->
+            <p id="voice-status-label" class="room-voice-label mt-4 text-center font-extrabold text-green-400 text-lg sm:text-xl">
+                Голосовой помощник
+            </p>
+
+            <!-- Карточка ответа помощника и статус озвучки -->
+            <div id="ai-response-box" class="hidden w-full mt-5 bg-zinc-950 border-2 border-green-500 rounded-2xl p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <p id="ai-heard-query" class="text-sm text-zinc-400"></p>
+                    <span id="ai-speech-badge" class="hidden text-xs sm:text-sm font-bold text-green-400 bg-green-950/70 border border-green-500/40 px-3 py-1 rounded-full">
+                        Озвучивается...
+                    </span>
+                </div>
+                <p id="ai-reply-text" class="room-reply-text text-white text-base sm:text-lg font-bold leading-relaxed"></p>
+                <p id="ai-speech-status" class="hidden mt-3 pt-2.5 border-t border-zinc-800 text-xs sm:text-sm text-zinc-400"></p>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        "use strict";
+
+        // =========================================================
+        // КОНСТАНТЫ И СПИСОК ЧЛЕНОВ СЕМЬИ
+        // =========================================================
+
+        const FAMILY_MEMBERS = [
+            "Alimjon",
+            "Dilbar",
+            "Xabiba",
+            "Orif",
+            "Navruz",
+            "Dilshod"
+        ];
+
+        const NAME_MAP = {
+            "alimjon": "Alimjon",
+            "алимжон": "Alimjon",
+            "алимжан": "Alimjon",
+            "alimjan": "Alimjon",
+
+            "dilbar": "Dilbar",
+            "дильбар": "Dilbar",
+            "дилбар": "Dilbar",
+
+            "xabiba": "Xabiba",
+            "habiba": "Xabiba",
+            "хабиба": "Xabiba",
+
+            "orif": "Orif",
+            "ориф": "Orif",
+
+            "navruz": "Navruz",
+            "навруз": "Navruz",
+
+            "dilshod": "Dilshod",
+            "дильшод": "Dilshod",
+            "дилшод": "Dilshod"
+        };
+
+        const LARGE_UI_USERS = new Set(["Alimjon", "Dilbar"]);
+        const DILSHOD_CODE = "XDA846881";
+        const DB_NAME = "FamilyCloudIsolatedDB_v4";
+        const DB_VERSION = 1;
+
+        // =========================================================
+        // СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+        // =========================================================
+
+        let currentUser = "";
+        let activeMediaTab = "photo"; // 'photo' | 'video'
+        let awaitingDilshodCode = false;
+        let highlightLatestMode = false;
+        let activeObjectUrls = [];
+
+        // Состояние голосового помощника и озвучки
+        let isListening = false;
+        let isProcessingVoice = false;
+        let isSpeakingResponse = false;
+        let manualStopRequested = false;
+        let latestTranscript = "";
+        let lastSubmittedTranscript = "";
+        let recognitionInstance = null;
+
+        let messageTimer = null;
+        let speechWatchdogTimer = null;
+        let speechKeepAliveTimer = null;
+        let audioUnlockContext = null;
+        let cachedVoices = [];
+        let retainedUtterances = [];
+
+        // Надёжное изолированное хранилище в памяти (Map по каждому пользователю)
+        const memoryFolderMap = new Map();
+        FAMILY_MEMBERS.forEach((member) => {
+            memoryFolderMap.set(member, []);
+        });
+        let memorySeqId = 1;
+
+        // =========================================================
+        // ССЫЛКИ НА ЭЛЕМЕНТЫ DOM
+        // =========================================================
+
+        const messageBox = document.getElementById("message-box");
+        const messageText = document.getElementById("message-text");
+
+        const loginScreen = document.getElementById("login-screen");
+        const nameInput = document.getElementById("name-input");
+        const codeBlock = document.getElementById("code-block");
+        const codeInput = document.getElementById("code-input");
+        const loginBtn = document.getElementById("login-btn");
+        const backBtn = document.getElementById("back-btn");
+        const loginErrorBox = document.getElementById("login-error-box");
+
+        const roomScreen = document.getElementById("room-screen");
+        const folderTitle = document.getElementById("folder-title");
+        const serverPathTitle = document.getElementById("server-path-title");
+        const filePicker = document.getElementById("file-picker");
+        const publishBtn = document.getElementById("publish-btn");
+
+        const tabPhotosBtn = document.getElementById("tab-photos-btn");
+        const tabVideosBtn = document.getElementById("tab-videos-btn");
+        const photosCountSpan = document.getElementById("photos-count");
+        const videosCountSpan = document.getElementById("videos-count");
+        const activeTabTitle = document.getElementById("active-tab-title");
+        const emptyState = document.getElementById("empty-state");
+        const emptyStateText = document.getElementById("empty-state-text");
+        const mediaGrid = document.getElementById("media-grid");
+
+        const voiceAssistantBtn = document.getElementById("voice-assistant-btn");
+        const voiceVisualRing = document.getElementById("voice-visual-ring");
+        const voiceStatusLabel = document.getElementById("voice-status-label");
+        const aiResponseBox = document.getElementById("ai-response-box");
+        const aiHeardQuery = document.getElementById("ai-heard-query");
+        const aiSpeechBadge = document.getElementById("ai-speech-badge");
+        const aiReplyText = document.getElementById("ai-reply-text");
+        const aiSpeechStatus = document.getElementById("ai-speech-status");
+
+        // =========================================================
+        // ГЛОБАЛЬНЫЙ ПЕРЕХВАТ ОШИБОК
+        // =========================================================
+
+        window.onerror = function (msg, source, lineno, colno, err) {
+            const detail = err && err.message ? err.message : String(msg || "Неизвестная ошибка");
+            if (roomScreen && !roomScreen.classList.contains("hidden")) {
+                showToast("Ошибка: " + detail, true);
+            }
+            return false;
+        };
+
+        window.addEventListener("unhandledrejection", function (event) {
+            const reason = event && event.reason ? (event.reason.message || String(event.reason)) : "Ошибка обработки запроса";
+            if (roomScreen && !roomScreen.classList.contains("hidden")) {
+                showToast(reason, true);
+            }
+        });
+
+        // =========================================================
+        // УВЕДОМЛЕНИЯ И ПРОВЕРКА ИМЕНИ
+        // =========================================================
+
+        function showToast(text, isError = false) {
+            if (!messageBox || !messageText) return;
+            messageText.textContent = text;
+            messageText.className = isError
+                ? "bg-zinc-900 border-2 border-red-500 text-red-400 text-lg sm:text-xl font-bold text-center py-3.5 px-5 rounded-2xl shadow-2xl"
+                : "bg-zinc-900 border-2 border-green-500 text-white text-lg sm:text-xl font-bold text-center py-3.5 px-5 rounded-2xl shadow-2xl";
+
+            messageBox.classList.remove("hidden");
+            if (messageTimer) {
+                clearTimeout(messageTimer);
+            }
+            messageTimer = setTimeout(() => {
+                messageBox.classList.add("hidden");
+            }, 3400);
+        }
+
+        function setLoginError(msg) {
+            if (!loginErrorBox) return;
+            loginErrorBox.textContent = msg;
+            loginErrorBox.classList.remove("hidden");
+        }
+
+        function clearLoginError() {
+            if (!loginErrorBox) return;
+            loginErrorBox.textContent = "";
+            loginErrorBox.classList.add("hidden");
+        }
+
+        function levenshteinDistance(a, b) {
+            const lenA = a.length;
+            const lenB = b.length;
+            const dp = Array.from({ length: lenA + 1 }, () => new Array(lenB + 1).fill(0));
+
+            for (let i = 0; i <= lenA; i++) dp[i][0] = i;
+            for (let j = 0; j <= lenB; j++) dp[0][j] = j;
+
+            for (let i = 1; i <= lenA; i++) {
+                for (let j = 1; j <= lenB; j++) {
+                    const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                    dp[i][j] = Math.min(
+                        dp[i - 1][j] + 1,
+                        dp[i][j - 1] + 1,
+                        dp[i - 1][j - 1] + cost
+                    );
+                }
+            }
+            return dp[lenA][lenB];
+        }
+
+        function resolveFamilyMember(rawName) {
+            const normalized = String(rawName || "")
+                .trim()
+                .toLowerCase()
+                .replace(/\s+/g, "");
+
+            if (!normalized) return null;
+
+            if (Object.prototype.hasOwnProperty.call(NAME_MAP, normalized)) {
+                return NAME_MAP[normalized];
+            }
+
+            // Мягкая проверка на 1 опечатку для имён длиной >= 4 символов
+            if (normalized.length >= 4) {
+                for (const [alias, canonicalName] of Object.entries(NAME_MAP)) {
+                    if (Math.abs(alias.length - normalized.length) <= 1 && levenshteinDistance(normalized, alias) <= 1) {
+                        return canonicalName;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        // =========================================================
+        // ИЗОЛИРОВАННОЕ ХРАНИЛИЩЕ ФАЙЛОВ ПО ПОЛЬЗОВАТЕЛЮ
+        // =========================================================
+
+        function openCloudDB() {
+            return new Promise((resolve, reject) => {
+                try {
+                    if (!("indexedDB" in window) || !window.indexedDB) {
+                        reject(new Error("IndexedDB недоступен"));
+                        return;
+                    }
+                    const req = window.indexedDB.open(DB_NAME, DB_VERSION);
+
+                    req.onupgradeneeded = (event) => {
+                        const db = event.target.result;
+                        FAMILY_MEMBERS.forEach((member) => {
+                            const storeName = `folder_${member}`;
+                            if (!db.objectStoreNames.contains(storeName)) {
+                                db.createObjectStore(storeName, { keyPath: "id", autoIncrement: true });
+                            }
+                        });
+                    };
+
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error || new Error("Ошибка открытия IndexedDB"));
+                    req.onblocked = () => reject(new Error("IndexedDB заблокирован"));
+                } catch (err) {
+                    reject(err);
+                }
+            });
+        }
+
+        function readFileAsDataUrlSafe(file) {
+            return new Promise((resolve) => {
+                try {
+                    if (!file || typeof FileReader === "undefined") {
+                        resolve("");
+                        return;
+                    }
+                    // Читаем data URL для файлов до 12 МБ как дополнительный надёжный источник превью
+                    if (file.size > 12 * 1024 * 1024) {
+                        resolve("");
+                        return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+                    reader.onerror = () => resolve("");
+                    reader.readAsDataURL(file);
+                } catch (e) {
+                    resolve("");
+                }
+            });
+        }
+
+        function createPreviewSrc(record) {
+            try {
+                if (record && record.blob && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+                    const objUrl = URL.createObjectURL(record.blob);
+                    activeObjectUrls.push(objUrl);
+                    return objUrl;
+                }
+            } catch (e) {}
+
+            if (record && typeof record.dataUrl === "string" && record.dataUrl.length > 0) {
+                return record.dataUrl;
+            }
+            return "";
+        }
+
+        function revokeAllPreviewUrls() {
+            activeObjectUrls.forEach((url) => {
+                try {
+                    URL.revokeObjectURL(url);
+                } catch (e) {}
+            });
+            activeObjectUrls = [];
+        }
+
+        async function addMediaToFolder(userName, files) {
+            const now = new Date();
+            const dateLabel = now.toLocaleDateString("ru-RU") + " " +
+                now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+            let addedPhotos = 0;
+            let addedVideos = 0;
+            const records = [];
+
+            const fileArray = Array.from(files || []);
+            for (let i = 0; i < fileArray.length; i++) {
+                const f = fileArray[i];
+                if (!f || !f.type) continue;
+
+                let category = null;
+                if (f.type.startsWith("image/")) {
+                    category = "photo";
+                    addedPhotos++;
+                } else if (f.type.startsWith("video/")) {
+                    category = "video";
+                    addedVideos++;
+                } else {
+                    continue;
+                }
+
+                const dataUrl = await readFileAsDataUrlSafe(f);
+                records.push({
+                    owner: userName,
+                    mediaCategory: category,
+                    name: f.name || (category === "photo" ? "photo.jpg" : "video.mp4"),
+                    sizeBytes: Number(f.size) || 0,
+                    mimeType: f.type,
+                    blob: f,
+                    dataUrl: dataUrl,
+                    createdAt: Date.now() + i,
+                    date: dateLabel
+                });
+            }
+
+            if (records.length === 0) {
+                return { addedPhotos: 0, addedVideos: 0 };
+            }
+
+            // Всегда сохраняем в изолированный Map в памяти
+            const userMemoryList = memoryFolderMap.get(userName) || [];
+            const memInserted = records.map((rec) => ({
+                ...rec,
+                id: memorySeqId++
+            }));
+            memoryFolderMap.set(userName, memInserted.concat(userMemoryList));
+
+            // Дополнительно пытаемся сохранить в IndexedDB
+            try {
+                const db = await openCloudDB();
+                const storeName = `folder_${userName}`;
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(storeName, "readwrite");
+                    const store = tx.objectStore(storeName);
+                    records.forEach((rec) => {
+                        const dbRecord = {
+                            owner: rec.owner,
+                            mediaCategory: rec.mediaCategory,
+                            name: rec.name,
+                            sizeBytes: rec.sizeBytes,
+                            mimeType: rec.mimeType,
+                            blob: rec.blob,
+                            dataUrl: rec.dataUrl,
+                            createdAt: rec.createdAt,
+                            date: rec.date
+                        };
+                        store.add(dbRecord);
+                    });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error || new Error("Ошибка записи в IndexedDB"));
+                });
+            } catch (err) {
+                // Работаем на изолированном хранилище в памяти без прерывания сценария
+            }
+
+            return { addedPhotos, addedVideos };
+        }
+
+        async function loadFolderMedia(userName) {
+            const memList = memoryFolderMap.get(userName) || [];
+
+            try {
+                const db = await openCloudDB();
+                const storeName = `folder_${userName}`;
+                const dbList = await new Promise((resolve, reject) => {
+                    const tx = db.transaction(storeName, "readonly");
+                    const store = tx.objectStore(storeName);
+                    const req = store.getAll();
+                    req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+                    req.onerror = () => reject(req.error || new Error("Ошибка чтения IndexedDB"));
+                });
+
+                if (dbList.length > 0) {
+                    const sortedDb = [...dbList].sort((a, b) => (b.createdAt || b.id || 0) - (a.createdAt || a.id || 0));
+                    return sortedDb;
+                }
+            } catch (err) {
+                // Возвращаем данные из изолированного хранилища в памяти
+            }
+
+            return [...memList].sort((a, b) => (b.createdAt || b.id || 0) - (a.createdAt || a.id || 0));
+        }
+
+        async function deleteFolderMediaItem(userName, itemId) {
+            const targetId = Number(itemId);
+            const currentMem = memoryFolderMap.get(userName) || [];
+            memoryFolderMap.set(
+                userName,
+                currentMem.filter((item) => Number(item.id) !== targetId)
+            );
+
+            try {
+                const db = await openCloudDB();
+                const storeName = `folder_${userName}`;
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(storeName, "readwrite");
+                    const store = tx.objectStore(storeName);
+                    store.delete(targetId);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error || new Error("Ошибка удаления в IndexedDB"));
+                });
+            } catch (err) {
+                // Игнорируем ошибку IndexedDB, так как элемент уже удалён из памяти
+            }
+        }
+
+        // =========================================================
+        // ИНТЕРФЕЙС КОМНАТЫ И ОТРИСОВКА ФОТО / ВИДЕО
+        // =========================================================
+
+        function applyInterfaceScale(userName) {
+            if (LARGE_UI_USERS.has(userName)) {
+                document.body.classList.add("large-ui");
+            } else {
+                document.body.classList.remove("large-ui");
+            }
+        }
+
+        function syncTabsUI() {
+            const isPhotos = activeMediaTab === "photo";
+            tabPhotosBtn.className = isPhotos
+                ? "room-tab-btn bg-green-600 text-white font-extrabold text-base sm:text-lg py-3.5 px-4 rounded-2xl transition-colors cursor-pointer"
+                : "room-tab-btn bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700 font-bold text-base sm:text-lg py-3.5 px-4 rounded-2xl transition-colors cursor-pointer";
+
+            tabVideosBtn.className = !isPhotos
+                ? "room-tab-btn bg-green-600 text-white font-extrabold text-base sm:text-lg py-3.5 px-4 rounded-2xl transition-colors cursor-pointer"
+                : "room-tab-btn bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700 font-bold text-base sm:text-lg py-3.5 px-4 rounded-2xl transition-colors cursor-pointer";
+
+            activeTabTitle.textContent = isPhotos
+                ? "Опубликованные фотографии"
+                : "Опубликованные видео";
+        }
+
+        async function renderMediaSection() {
+            if (!currentUser) return;
+            revokeAllPreviewUrls();
+            mediaGrid.innerHTML = "";
+
+            const allItems = await loadFolderMedia(currentUser);
+            const photos = allItems.filter((i) => i.mediaCategory === "photo");
+            const videos = allItems.filter((i) => i.mediaCategory === "video");
+
+            photosCountSpan.textContent = String(photos.length);
+            videosCountSpan.textContent = String(videos.length);
+
+            const list = activeMediaTab === "photo" ? photos : videos;
+
+            if (list.length === 0) {
+                emptyStateText.textContent = activeMediaTab === "photo"
+                    ? "В разделе «Фотографии» пока нет файлов"
+                    : "В разделе «Видео» пока нет файлов";
+                emptyState.classList.remove("hidden");
+                return;
+            }
+
+            emptyState.classList.add("hidden");
+            const latestDate = list[0].date;
+
+            list.forEach((item, index) => {
+                const src = createPreviewSrc(item);
+                const isVideo = item.mediaCategory === "video";
+                const bytes = Number(item.sizeBytes) || (item.blob ? Number(item.blob.size) : 0);
+                const sizeMb = (bytes / (1024 * 1024)).toFixed(2);
+                const isHighlighted = highlightLatestMode && (index === 0 || item.date === latestDate);
+
+                const card = document.createElement("div");
+                card.className = isHighlighted
+                    ? "bg-zinc-950 border-2 border-green-500 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-lg shadow-green-500/15"
+                    : "bg-zinc-950 border border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between";
+
+                if (index === 0) {
+                    card.id = "latest-media-card";
+                }
+
+                const badgeHtml = isHighlighted
+                    ? `<span class="inline-block bg-green-600 text-white font-extrabold text-xs sm:text-sm px-3 py-1 rounded-lg mb-3">Последнее опубликованное</span>`
+                    : "";
+
+                let mediaHtml = "";
+                if (src) {
+                    mediaHtml = isVideo
+                        ? `<video src="${src}" controls playsinline class="w-full h-56 object-cover rounded-xl bg-black mb-4"></video>`
+                        : `<img src="${src}" alt="${escapeHtml(item.name)}" class="w-full h-56 object-cover rounded-xl bg-black mb-4">`;
+                } else {
+                    mediaHtml = `<div class="w-full h-56 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400 text-sm mb-4">Файл сохранён в /${escapeHtml(currentUser)}/</div>`;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        ${badgeHtml}
+                        ${mediaHtml}
+                        <p class="room-card-title text-base font-bold text-white truncate">${escapeHtml(item.name)}</p>
+                        <p class="room-card-meta text-sm text-green-400 font-semibold mt-1.5">Папка: /${escapeHtml(currentUser)}/ • ${sizeMb} МБ</p>
+                        <p class="room-card-meta text-xs text-zinc-400 mt-1 mb-4">Дата: ${escapeHtml(item.date)}</p>
+                    </div>
+                    <button
+                        type="button"
+                        data-id="${escapeHtml(String(item.id))}"
+                        class="room-card-delete delete-media-btn w-full bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm py-2.5 rounded-xl border border-zinc-700 cursor-pointer"
+                    >
+                        Удалить
+                    </button>
+                `;
+
+                mediaGrid.appendChild(card);
+            });
+
+            mediaGrid.querySelectorAll(".delete-media-btn").forEach((btn) => {
+                btn.addEventListener("click", async () => {
+                    const id = btn.getAttribute("data-id");
+                    await deleteFolderMediaItem(currentUser, id);
+                    await renderMediaSection();
+                    showToast("Файл удалён");
+                });
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        async function handleFileSelection(fileList) {
+            if (!currentUser || !fileList || fileList.length === 0) return;
+
+            const result = await addMediaToFolder(currentUser, fileList);
+            const total = result.addedPhotos + result.addedVideos;
+
+            if (total === 0) {
+                showToast("Выберите файл фото или видео", true);
+                return;
+            }
+
+            if (result.addedPhotos === 0 && result.addedVideos > 0) {
+                activeMediaTab = "video";
+            } else if (result.addedVideos === 0 && result.addedPhotos > 0) {
+                activeMediaTab = "photo";
+            }
+
+            highlightLatestMode = false;
+            syncTabsUI();
+            await renderMediaSection();
+            showToast(`Опубликовано в /${currentUser}/: ${total}`);
+        }
+
+        // =========================================================
+        // ЛОГИКА ВХОДА И ВЫХОДА
+        // =========================================================
+
+        function resetCodePrompt() {
+            awaitingDilshodCode = false;
+            codeBlock.classList.add("hidden");
+            codeBlock.classList.remove("flex");
+            codeInput.value = "";
+            backBtn.classList.add("hidden");
+            nameInput.disabled = false;
+            loginBtn.textContent = "Вход";
+            clearLoginError();
+        }
+
+        function handleBackFromCode() {
+            resetCodePrompt();
+            if (nameInput) nameInput.focus();
+        }
+
+        async function openUserRoom(canonicalName) {
+            currentUser = canonicalName;
+            activeMediaTab = "photo";
+            highlightLatestMode = false;
+            clearLoginError();
+
+            aiResponseBox.classList.add("hidden");
+            aiHeardQuery.textContent = "";
+            aiReplyText.textContent = "";
+            aiSpeechStatus.textContent = "";
+            aiSpeechStatus.classList.add("hidden");
+            setSpeechBadge(false);
+
+            folderTitle.textContent = currentUser;
+            serverPathTitle.textContent = `Папка: /${currentUser}/`;
+
+            applyInterfaceScale(currentUser);
+            syncTabsUI();
+            await renderMediaSection();
+            updateVoiceVisualState("idle");
+
+            loginScreen.classList.add("hidden");
+            roomScreen.classList.remove("hidden");
+            roomScreen.classList.add("flex");
+        }
+
+        async function handleLogin() {
+            try {
+                clearLoginError();
+                const rawInput = nameInput ? nameInput.value : "";
+
+                if (!String(rawInput || "").trim()) {
+                    setLoginError("Введите имя");
+                    if (nameInput) nameInput.focus();
+                    return;
+                }
+
+                // Этап проверки кода ТОЛЬКО для Dilshod
+                if (awaitingDilshodCode) {
+                    const enteredCode = String(codeInput ? codeInput.value : "")
+                        .trim()
+                        .toUpperCase()
+                        .replace(/\s+/g, "");
+
+                    if (enteredCode !== DILSHOD_CODE) {
+                        setLoginError("Неверный код");
+                        if (codeInput) {
+                            codeInput.value = "";
+                            codeInput.focus();
+                        }
+                        return;
+                    }
+
+                    resetCodePrompt();
+                    await openUserRoom("Dilshod");
+                    return;
+                }
+
+                const matchedUser = resolveFamilyMember(rawInput);
+                if (!matchedUser) {
+                    setLoginError(`Имя не найдено. Доступны: ${FAMILY_MEMBERS.join(", ")}`);
+                    if (nameInput) nameInput.focus();
+                    return;
+                }
+
+                nameInput.value = matchedUser;
+
+                if (matchedUser === "Dilshod") {
+                    awaitingDilshodCode = true;
+                    nameInput.disabled = true;
+                    codeBlock.classList.remove("hidden");
+                    codeBlock.classList.add("flex");
+                    backBtn.classList.remove("hidden");
+                    loginBtn.textContent = "Подтвердить";
+                    if (codeInput) {
+                        codeInput.value = "";
+                        codeInput.focus();
+                    }
+                    return;
+                }
+
+                await openUserRoom(matchedUser);
+            } catch (err) {
+                setLoginError("Ошибка входа: " + (err && err.message ? err.message : "попробуйте ещё раз"));
+            }
+        }
+
+        function handleLogout() {
+            cancelVoiceRecognition(false);
+            stopVoiceSpeech();
+            currentUser = "";
+            if (nameInput) nameInput.value = "";
+            document.body.classList.remove("large-ui");
+            highlightLatestMode = false;
+            resetCodePrompt();
+            revokeAllPreviewUrls();
+
+            roomScreen.classList.add("hidden");
+            roomScreen.classList.remove("flex");
+            loginScreen.classList.remove("hidden");
+            if (nameInput) nameInput.focus();
+        }
+
+        // =========================================================
+        // ГОЛОСОВОЙ ПОМОЩНИК, ДЕЙСТВИЯ ПО ПАПКЕ И ОЗВУЧИВАНИЕ
+        // =========================================================
+
+        function updateVoiceVisualState(state) {
+            if (state === "listening") {
+                isListening = true;
+                voiceVisualRing.classList.add("voice-ring-active");
+                voiceVisualRing.classList.remove("opacity-0");
+                voiceVisualRing.classList.add("opacity-100");
+                voiceAssistantBtn.className = "room-voice-btn relative z-10 w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-emerald-400 text-black border-4 border-white shadow-xl shadow-emerald-400/30 flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer";
+                voiceStatusLabel.textContent = "Слушаю... Нажмите ещё раз для ответа";
+                voiceStatusLabel.className = "room-voice-label mt-4 text-center font-extrabold text-emerald-300 text-lg sm:text-xl";
+            } else if (state === "processing") {
+                isListening = false;
+                voiceVisualRing.classList.remove("voice-ring-active", "opacity-100");
+                voiceVisualRing.classList.add("opacity-0");
+                voiceAssistantBtn.className = "room-voice-btn relative z-10 w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-green-700 text-white border-4 border-green-400 flex items-center justify-center transition-all duration-200 cursor-pointer";
+                voiceStatusLabel.textContent = "Обрабатываю запрос...";
+                voiceStatusLabel.className = "room-voice-label mt-4 text-center font-extrabold text-green-400 text-lg sm:text-xl";
+            } else if (state === "speaking") {
+                isListening = false;
+                voiceVisualRing.classList.remove("voice-ring-active", "opacity-100");
+                voiceVisualRing.classList.add("opacity-0");
+                voiceAssistantBtn.className = "room-voice-btn relative z-10 w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-green-500 text-black border-4 border-green-200 shadow-lg shadow-green-500/25 flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer";
+                voiceStatusLabel.textContent = "Озвучиваю... Нажмите, чтобы спросить";
+                voiceStatusLabel.className = "room-voice-label mt-4 text-center font-extrabold text-green-400 text-lg sm:text-xl";
+            } else {
+                isListening = false;
+                voiceVisualRing.classList.remove("voice-ring-active", "opacity-100");
+                voiceVisualRing.classList.add("opacity-0");
+                voiceAssistantBtn.className = "room-voice-btn relative z-10 w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-green-600 hover:bg-green-500 active:bg-green-700 text-white border-4 border-green-300/70 shadow-lg shadow-green-600/25 flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer";
+                voiceStatusLabel.textContent = "Голосовой помощник";
+                voiceStatusLabel.className = "room-voice-label mt-4 text-center font-extrabold text-green-400 text-lg sm:text-xl";
+            }
+        }
+
+        function setSpeechBadge(active, text = "Озвучивается...") {
+            isSpeakingResponse = Boolean(active);
+            if (!aiSpeechBadge) return;
+            if (active) {
+                aiSpeechBadge.textContent = text;
+                aiSpeechBadge.classList.remove("hidden");
+            } else {
+                aiSpeechBadge.classList.add("hidden");
+            }
+            if (!isListening && !isProcessingVoice) {
+                updateVoiceVisualState(isSpeakingResponse ? "speaking" : "idle");
+            }
+        }
+
+        function setSpeechStatusNote(text, isAlert = false) {
+            if (!aiSpeechStatus) return;
+            const clean = String(text || "").trim();
+            if (!clean) {
+                aiSpeechStatus.textContent = "";
+                aiSpeechStatus.classList.add("hidden");
+                return;
+            }
+            aiSpeechStatus.textContent = clean;
+            aiSpeechStatus.className = isAlert
+                ? "mt-3 pt-2.5 border-t border-zinc-800 text-xs sm:text-sm text-amber-300 font-medium"
+                : "mt-3 pt-2.5 border-t border-zinc-800 text-xs sm:text-sm text-zinc-400";
+            aiSpeechStatus.classList.remove("hidden");
+        }
+
+        function refreshVoicesList() {
+            try {
+                if (!("speechSynthesis" in window) || !window.speechSynthesis) return [];
+                const voices = window.speechSynthesis.getVoices();
+                if (Array.isArray(voices) && voices.length > 0) {
+                    cachedVoices = voices;
+                }
+                return cachedVoices.length > 0 ? cachedVoices : (Array.isArray(voices) ? voices : []);
+            } catch (e) {
+                return cachedVoices;
+            }
+        }
+
+        function unlockAudioContextAndSpeech() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    if (!audioUnlockContext) {
+                        audioUnlockContext = new AudioCtx();
+                    }
+                    if (audioUnlockContext.state === "suspended" && typeof audioUnlockContext.resume === "function") {
+                        audioUnlockContext.resume().catch(() => {});
+                    }
+                    const buf = audioUnlockContext.createBuffer(1, 1, 22050);
+                    const src = audioUnlockContext.createBufferSource();
+                    const gain = audioUnlockContext.createGain();
+                    gain.gain.value = 0.0001;
+                    src.buffer = buf;
+                    src.connect(gain);
+                    gain.connect(audioUnlockContext.destination);
+                    src.start(0);
+                }
+            } catch (e) {}
+
+            try {
+                if ("speechSynthesis" in window && window.speechSynthesis) {
+                    if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+                        window.speechSynthesis.resume();
+                    }
+                    refreshVoicesList();
+                }
+            } catch (e) {}
+        }
+
+        function chooseBestVoice() {
+            const voices = refreshVoicesList();
+            if (!voices || voices.length === 0) {
+                return { voice: null, lang: "ru-RU", info: "Голоса системы ещё не загружены, используется ru-RU." };
+            }
+
+            const exactRu = voices.find((v) => String(v.lang || "").toLowerCase().replace("_", "-") === "ru-ru");
+            if (exactRu) {
+                return { voice: exactRu, lang: exactRu.lang || "ru-RU", info: `Голос: ${exactRu.name} (${exactRu.lang}).` };
+            }
+
+            const anyRu = voices.find((v) => String(v.lang || "").toLowerCase().startsWith("ru"));
+            if (anyRu) {
+                return { voice: anyRu, lang: anyRu.lang || "ru-RU", info: `Голос: ${anyRu.name} (${anyRu.lang}).` };
+            }
+
+            const fallbackVoice = voices.find((v) => v.default) || voices[0];
+            return {
+                voice: fallbackVoice,
+                lang: fallbackVoice.lang || "ru-RU",
+                info: `Русский голос не найден, выбран голос: ${fallbackVoice.name} (${fallbackVoice.lang || "default"}).`
+            };
+        }
+
+        function splitIntoShortChunks(text) {
+            const clean = String(text || "").replace(/\s+/g, " ").trim();
+            if (!clean) return [];
+            if (clean.length <= 170) return [clean];
+
+            const parts = clean.match(/[^.!?…]+[.!?…]*\s*/g) || [clean];
+            const chunks = [];
+            let buf = "";
+
+            for (const item of parts) {
+                const seg = item.trim();
+                if (!seg) continue;
+                if ((buf + " " + seg).trim().length <= 170) {
+                    buf = (buf + " " + seg).trim();
+                } else {
+                    if (buf) chunks.push(buf);
+                    buf = seg;
+                }
+            }
+            if (buf) chunks.push(buf);
+            return chunks;
+        }
+
+        function clearSpeechTimers() {
+            if (speechWatchdogTimer) {
+                clearTimeout(speechWatchdogTimer);
+                speechWatchdogTimer = null;
+            }
+            if (speechKeepAliveTimer) {
+                clearInterval(speechKeepAliveTimer);
+                speechKeepAliveTimer = null;
+            }
+        }
+
+        function stopVoiceSpeech() {
+            clearSpeechTimers();
+            retainedUtterances = [];
+            try {
+                if ("speechSynthesis" in window && window.speechSynthesis) {
+                    window.speechSynthesis.cancel();
+                }
+            } catch (e) {}
+            setSpeechBadge(false);
+        }
+
+        function speakResponseRu(text) {
+            const cleanText = String(text || "").trim();
+            if (!cleanText) {
+                setSpeechBadge(false);
+                return;
+            }
+
+            if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+                setSpeechBadge(false);
+                setSpeechStatusNote("Озвучка недоступна: браузер не поддерживает speechSynthesis.", true);
+                return;
+            }
+
+            clearSpeechTimers();
+            retainedUtterances = [];
+
+            try {
+                if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                    window.speechSynthesis.cancel();
+                }
+                if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+                    window.speechSynthesis.resume();
+                }
+            } catch (e) {}
+
+            const chunks = splitIntoShortChunks(cleanText);
+            if (chunks.length === 0) {
+                setSpeechBadge(false);
+                return;
+            }
+
+            const selectedVoice = chooseBestVoice();
+            const rate = LARGE_UI_USERS.has(currentUser) ? 0.92 : 1.0;
+            let started = false;
+            let completed = false;
+
+            setSpeechBadge(true, "Озвучивается...");
+            setSpeechStatusNote(`Озвучивается... ${selectedVoice.info}`, false);
+
+            speechKeepAliveTimer = setInterval(() => {
+                try {
+                    if (!("speechSynthesis" in window) || !window.speechSynthesis) return;
+                    if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+                        window.speechSynthesis.resume();
+                    }
+                    if (!started && !window.speechSynthesis.speaking && !window.speechSynthesis.pending && typeof window.speechSynthesis.resume === "function") {
+                        window.speechSynthesis.resume();
+                    }
+                } catch (e) {}
+            }, 350);
+
+            const timeoutMs = Math.max(4500, cleanText.length * 100 + 2500);
+            speechWatchdogTimer = setTimeout(() => {
+                clearSpeechTimers();
+                setSpeechBadge(false);
+                if (!started && !completed) {
+                    setSpeechStatusNote(
+                        `Браузер заблокировал звук или голос не запустился. ${selectedVoice.info} Проверьте громкость и звук вкладки.`,
+                        true
+                    );
+                } else {
+                    setSpeechStatusNote(`Озвучено. ${selectedVoice.info}`, false);
+                }
+            }, timeoutMs);
+
+            const speakPart = (idx) => {
+                if (idx >= chunks.length || isListening) {
+                    completed = true;
+                    clearSpeechTimers();
+                    setSpeechBadge(false);
+                    setSpeechStatusNote(`Озвучено. ${selectedVoice.info}`, false);
+                    return;
+                }
+
+                try {
+                    if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+                        window.speechSynthesis.resume();
+                    }
+
+                    const utter = new SpeechSynthesisUtterance(chunks[idx]);
+                    utter.lang = selectedVoice.lang || "ru-RU";
+                    utter.rate = rate;
+                    utter.pitch = 1.0;
+                    utter.volume = 1.0;
+                    if (selectedVoice.voice) {
+                        utter.voice = selectedVoice.voice;
+                    }
+
+                    retainedUtterances.push(utter);
+
+                    utter.onstart = () => {
+                        started = true;
+                        try {
+                            if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+                                window.speechSynthesis.resume();
+                            }
+                        } catch (e) {}
+                        if (!isListening && !isProcessingVoice) {
+                            setSpeechBadge(true, "Озвучивается...");
+                        }
+                        setSpeechStatusNote(`Озвучивается... (${idx + 1}/${chunks.length}) ${selectedVoice.info}`, false);
+                    };
+
+                    utter.onend = () => {
+                        started = true;
+                        if (idx + 1 < chunks.length) {
+                            speakPart(idx + 1);
+                        } else {
+                            completed = true;
+                            clearSpeechTimers();
+                            setSpeechBadge(false);
+                            setSpeechStatusNote(`Озвучено. ${selectedVoice.info}`, false);
+                        }
+                    };
+
+                    utter.onerror = (ev) => {
+                        const errName = ev && ev.error ? ev.error : "error";
+                        if (errName === "canceled" || errName === "interrupted") {
+                            clearSpeechTimers();
+                            setSpeechBadge(false);
+                            return;
+                        }
+                        if (idx + 1 < chunks.length) {
+                            speakPart(idx + 1);
+                        } else {
+                            clearSpeechTimers();
+                            setSpeechBadge(false);
+                            setSpeechStatusNote(`Озвучка прервана (${errName}). ${selectedVoice.info}`, true);
+                        }
+                    };
+
+                    window.speechSynthesis.speak(utter);
+                    if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+                        window.speechSynthesis.resume();
+                    }
+                } catch (e) {
+                    clearSpeechTimers();
+                    setSpeechBadge(false);
+                    setSpeechStatusNote("Не удалось запустить синтез речи.", true);
+                }
+            };
+
+            setTimeout(() => {
+                if (!isListening) {
+                    speakPart(0);
+                } else {
+                    clearSpeechTimers();
+                    setSpeechBadge(false);
+                }
+            }, 70);
+        }
+
+        async function collectFolderSummary(userName) {
+            const items = await loadFolderMedia(userName);
+            const photos = items.filter((i) => i.mediaCategory === "photo");
+            const videos = items.filter((i) => i.mediaCategory === "video");
+
+            const photoBytes = photos.reduce((acc, item) => acc + (Number(item.sizeBytes) || 0), 0);
+            const videoBytes = videos.reduce((acc, item) => acc + (Number(item.sizeBytes) || 0), 0);
+            const totalBytes = photoBytes + videoBytes;
+
+            const latestPhoto = photos[0] || null;
+            const latestVideo = videos[0] || null;
+
+            return {
+                userName,
+                folderPath: `/${userName}/`,
+                totalCount: items.length,
+                photoCount: photos.length,
+                videoCount: videos.length,
+                totalMb: (totalBytes / (1024 * 1024)).toFixed(2),
+                photoMb: (photoBytes / (1024 * 1024)).toFixed(2),
+                videoMb: (videoBytes / (1024 * 1024)).toFixed(2),
+                latestPhotoName: latestPhoto ? latestPhoto.name : null,
+                latestPhotoDate: latestPhoto ? latestPhoto.date : null,
+                latestVideoName: latestVideo ? latestVideo.name : null,
+                latestVideoDate: latestVideo ? latestVideo.date : null
+            };
+        }
+
+        function runLocalAssistantCommand(query, stats) {
+            const q = String(query || "").toLowerCase();
+            const wantsLatest = q.includes("последн") || q.includes("свеж") || q.includes("недавн") || q.includes("нов");
+            const wantsVideo = q.includes("видео") || q.includes("ролик");
+            const wantsPhoto = q.includes("фото") || q.includes("картин") || q.includes("сним");
+            const wantsSize = q.includes("мегабайт") || q.includes("мб") || q.includes("mb") || q.includes("память") || q.includes("места") || q.includes("размер") || q.includes("сервер");
+            const wantsCount = q.includes("сколько") || q.includes("всего") || q.includes("количество");
+
+            if (wantsLatest && wantsVideo) {
+                if (!stats.latestVideoName) {
+                    return {
+                        reply: `${stats.userName}, в папке ${stats.folderPath} пока нет опубликованных видео.`,
+                        action: "SHOW_VIDEOS"
+                    };
+                }
+                return {
+                    reply: `Показываю последнее опубликованное видео «${stats.latestVideoName}» от ${stats.latestVideoDate} в папке ${stats.folderPath}.`,
+                    action: "SHOW_LATEST_VIDEO"
+                };
+            }
+
+            if (wantsLatest && (wantsPhoto || !wantsVideo)) {
+                if (!stats.latestPhotoName) {
+                    return {
+                        reply: `${stats.userName}, в папке ${stats.folderPath} пока нет опубликованных фотографий.`,
+                        action: "SHOW_PHOTOS"
+                    };
+                }
+                return {
+                    reply: `Показываю последнюю опубликованную фотографию «${stats.latestPhotoName}» от ${stats.latestPhotoDate} в папке ${stats.folderPath}.`,
+                    action: "SHOW_LATEST_PHOTO"
+                };
+            }
+
+            if (wantsSize) {
+                return {
+                    reply: `В вашей папке ${stats.folderPath} сейчас ${stats.totalMb} мегабайт (${stats.totalCount} файлов: ${stats.photoCount} фото на ${stats.photoMb} МБ и ${stats.videoCount} видео на ${stats.videoMb} МБ).`,
+                    action: "NONE"
+                };
+            }
+
+            if (wantsVideo) {
+                return {
+                    reply: `Открываю раздел «Видео». В папке ${stats.folderPath} всего ${stats.videoCount} видео (${stats.videoMb} МБ).`,
+                    action: "SHOW_VIDEOS"
+                };
+            }
+
+            if (wantsPhoto) {
+                return {
+                    reply: `Открываю раздел «Фотографии». В папке ${stats.folderPath} всего ${stats.photoCount} фото (${stats.photoMb} МБ).`,
+                    action: "SHOW_PHOTOS"
+                };
+            }
+
+            if (wantsCount) {
+                return {
+                    reply: `${stats.userName}, в вашей папке ${stats.folderPath} опубликовано ${stats.photoCount} фото и ${stats.videoCount} видео. Занято ${stats.totalMb} мегабайт.`,
+                    action: "NONE"
+                };
+            }
+
+            return {
+                reply: `${stats.userName}, в папке ${stats.folderPath} хранится ${stats.photoCount} фото и ${stats.videoCount} видео (${stats.totalMb} МБ). Спросите меня о последних фото, видео или занятых мегабайтах.`,
+                action: "NONE"
+            };
+        }
+
+        async function queryGeminiIfConfigured(query, stats) {
+            const apiKey = "";
+            if (!apiKey) {
+                return runLocalAssistantCommand(query, stats);
+            }
+
+            const promptText = [
+                `Пользователь: ${stats.userName}. Изолированная папка: ${stats.folderPath}.`,
+                `Статистика папки: ${JSON.stringify(stats)}.`,
+                `Запрос: "${query}".`,
+                `Верни строго JSON: {"reply":"ответ на русском","action":"SHOW_PHOTOS|SHOW_VIDEOS|SHOW_LATEST_PHOTO|SHOW_LATEST_VIDEO|NONE"}.`
+            ].join("\n");
+
+            try {
+                const resp = await fetch(
+                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: promptText }] }],
+                            generationConfig: { responseMimeType: "application/json" }
+                        })
+                    }
+                );
+                if (!resp.ok) {
+                    return runLocalAssistantCommand(query, stats);
+                }
+                const data = await resp.json();
+                const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawJson) {
+                    return runLocalAssistantCommand(query, stats);
+                }
+                const parsed = JSON.parse(rawJson);
+                const validActions = new Set(["SHOW_PHOTOS", "SHOW_VIDEOS", "SHOW_LATEST_PHOTO", "SHOW_LATEST_VIDEO", "NONE"]);
+                return {
+                    reply: typeof parsed.reply === "string" && parsed.reply.trim()
+                        ? parsed.reply.trim()
+                        : runLocalAssistantCommand(query, stats).reply,
+                    action: validActions.has(parsed.action) ? parsed.action : "NONE"
+                };
+            } catch (e) {
+                return runLocalAssistantCommand(query, stats);
+            }
+        }
+
+        async function applyAssistantAction(action) {
+            if (!currentUser) return;
+
+            if (action === "SHOW_PHOTOS") {
+                highlightLatestMode = false;
+                activeMediaTab = "photo";
+                syncTabsUI();
+                await renderMediaSection();
+                return;
+            }
+
+            if (action === "SHOW_VIDEOS") {
+                highlightLatestMode = false;
+                activeMediaTab = "video";
+                syncTabsUI();
+                await renderMediaSection();
+                return;
+            }
+
+            if (action === "SHOW_LATEST_PHOTO") {
+                activeMediaTab = "photo";
+                highlightLatestMode = true;
+                syncTabsUI();
+                await renderMediaSection();
+                const el = document.getElementById("latest-media-card");
+                if (el && typeof el.scrollIntoView === "function") {
+                    el.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+                return;
+            }
+
+            if (action === "SHOW_LATEST_VIDEO") {
+                activeMediaTab = "video";
+                highlightLatestMode = true;
+                syncTabsUI();
+                await renderMediaSection();
+                const el = document.getElementById("latest-media-card");
+                if (el && typeof el.scrollIntoView === "function") {
+                    el.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+            }
+        }
+
+        function presentAssistantMessage(heardLabel, messageText) {
+            unlockAudioContextAndSpeech();
+            aiResponseBox.classList.remove("hidden");
+            aiHeardQuery.textContent = heardLabel || "";
+            aiReplyText.textContent = messageText;
+            speakResponseRu(messageText);
+        }
+
+        async function handleSpokenQuery(spokenText) {
+            const cleanQuery = String(spokenText || "").trim();
+            if (!cleanQuery || !currentUser || isProcessingVoice) return;
+
+            unlockAudioContextAndSpeech();
+            isProcessingVoice = true;
+            updateVoiceVisualState("processing");
+            stopVoiceSpeech();
+
+            aiResponseBox.classList.remove("hidden");
+            aiHeardQuery.textContent = `Сказано: «${cleanQuery}»`;
+            aiReplyText.textContent = "Готовлю ответ...";
+            setSpeechStatusNote("Подготовка озвучки...", false);
+
+            try {
+                const stats = await collectFolderSummary(currentUser);
+                const result = await queryGeminiIfConfigured(cleanQuery, stats);
+                aiReplyText.textContent = result.reply;
+                await applyAssistantAction(result.action);
+                isProcessingVoice = false;
+                speakResponseRu(result.reply);
+            } catch (err) {
+                const stats = await collectFolderSummary(currentUser);
+                const fallback = runLocalAssistantCommand(cleanQuery, stats);
+                aiReplyText.textContent = fallback.reply;
+                await applyAssistantAction(fallback.action);
+                isProcessingVoice = false;
+                speakResponseRu(fallback.reply);
+            } finally {
+                if (isProcessingVoice) {
+                    isProcessingVoice = false;
+                    updateVoiceVisualState(isSpeakingResponse ? "speaking" : "idle");
+                }
+            }
+        }
+
+        function finishListeningAndSubmit() {
+            manualStopRequested = true;
+            if (recognitionInstance) {
+                try {
+                    recognitionInstance.stop();
+                } catch (e) {}
+            }
+            const textToSend = String(latestTranscript || "").trim();
+            latestTranscript = "";
+            updateVoiceVisualState("idle");
+
+            if (textToSend && textToSend !== lastSubmittedTranscript) {
+                lastSubmittedTranscript = textToSend;
+                handleSpokenQuery(textToSend);
+            } else if (!textToSend && !isProcessingVoice) {
+                presentAssistantMessage("", "Речь не распознана. Нажмите на круглый логотип, скажите запрос и нажмите снова.");
+            }
+        }
+
+        function cancelVoiceRecognition(resetSpeech = false) {
+            manualStopRequested = true;
+            latestTranscript = "";
+            if (recognitionInstance) {
+                try {
+                    recognitionInstance.abort();
+                } catch (e) {}
+                recognitionInstance = null;
+            }
+            isProcessingVoice = false;
+            if (resetSpeech) {
+                stopVoiceSpeech();
+            }
+            updateVoiceVisualState("idle");
+        }
+
+        function toggleVoiceAssistant() {
+            if (!currentUser || isProcessingVoice) return;
+            unlockAudioContextAndSpeech();
+
+            // Второе нажатие останавливает прослушивание и сразу выдаёт ответ
+            if (isListening) {
+                finishListeningAndSubmit();
+                return;
+            }
+
+            // Первое нажатие запускает прослушивание
+            stopVoiceSpeech();
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) {
+                presentAssistantMessage("", "Распознавание речи не поддерживается в этом браузере. Используйте Chrome или Edge.");
+                return;
+            }
+
+            latestTranscript = "";
+            lastSubmittedTranscript = "";
+            manualStopRequested = false;
+
+            try {
+                recognitionInstance = new SpeechRec();
+                recognitionInstance.lang = "ru-RU";
+                recognitionInstance.interimResults = true;
+                recognitionInstance.continuous = true;
+                recognitionInstance.maxAlternatives = 1;
+
+                recognitionInstance.onstart = () => {
+                    updateVoiceVisualState("listening");
+                };
+
+                recognitionInstance.onresult = (event) => {
+                    let combined = "";
+                    for (let i = 0; i < event.results.length; i++) {
+                        const part = event.results[i] && event.results[i][0] ? event.results[i][0].transcript : "";
+                        if (part) {
+                            combined += (combined ? " " : "") + part.trim();
+                        }
+                    }
+                    latestTranscript = combined.trim();
+
+                    const lastRes = event.results[event.results.length - 1];
+                    if (lastRes && lastRes.isFinal && !manualStopRequested && latestTranscript) {
+                        const phrase = latestTranscript;
+                        lastSubmittedTranscript = phrase;
+                        latestTranscript = "";
+                        try {
+                            recognitionInstance.stop();
+                        } catch (e) {}
+                        updateVoiceVisualState("idle");
+                        handleSpokenQuery(phrase);
+                    }
+                };
+
+                recognitionInstance.onerror = (event) => {
+                    const code = event && event.error ? event.error : "";
+                    const buffered = String(latestTranscript || "").trim();
+                    latestTranscript = "";
+                    updateVoiceVisualState("idle");
+
+                    if (code === "aborted") {
+                        return;
+                    }
+
+                    if (buffered && buffered !== lastSubmittedTranscript) {
+                        lastSubmittedTranscript = buffered;
+                        handleSpokenQuery(buffered);
+                        return;
+                    }
+
+                    if (code === "not-allowed" || code === "service-not-allowed") {
+                        presentAssistantMessage("", "Доступ к микрофону запрещён браузером. Разрешите микрофон в настройках и попробуйте снова.");
+                    } else if (code === "audio-capture") {
+                        presentAssistantMessage("", "Микрофон не обнаружен. Проверьте подключение микрофона.");
+                    } else if (code === "no-speech") {
+                        presentAssistantMessage("", "Речь не услышана. Нажмите на логотип и повторите вопрос.");
+                    } else {
+                        presentAssistantMessage("", "Ошибка распознавания речи. Нажмите на логотип и попробуйте ещё раз.");
+                    }
+                };
+
+                recognitionInstance.onend = () => {
+                    const buffered = String(latestTranscript || "").trim();
+                    latestTranscript = "";
+                    if (isListening || !isProcessingVoice) {
+                        updateVoiceVisualState("idle");
+                    }
+                    if (buffered && buffered !== lastSubmittedTranscript && !isProcessingVoice) {
+                        lastSubmittedTranscript = buffered;
+                        handleSpokenQuery(buffered);
+                    }
+                };
+
+                recognitionInstance.start();
+            } catch (e) {
+                updateVoiceVisualState("idle");
+                presentAssistantMessage("", "Не удалось запустить микрофон. Проверьте разрешение браузера.");
+            }
+        }
+
+        // =========================================================
+        // ПОДКЛЮЧЕНИЕ СОБЫТИЙ
+        // =========================================================
+
+        if (nameInput) {
+            nameInput.addEventListener("input", () => {
+                if (!awaitingDilshodCode) {
+                    clearLoginError();
+                }
+            });
+            nameInput.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleLogin();
+                }
+            });
+        }
+
+        if (codeInput) {
+            codeInput.addEventListener("input", clearLoginError);
+            codeInput.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleLogin();
+                }
+            });
+        }
+
+        if (publishBtn && filePicker) {
+            publishBtn.addEventListener("click", () => {
+                filePicker.click();
+            });
+            filePicker.addEventListener("change", async (e) => {
+                const files = e.target.files;
+                await handleFileSelection(files);
+                e.target.value = "";
+            });
+        }
+
+        if (tabPhotosBtn) {
+            tabPhotosBtn.addEventListener("click", async () => {
+                highlightLatestMode = false;
+                activeMediaTab = "photo";
+                syncTabsUI();
+                await renderMediaSection();
+            });
+        }
+
+        if (tabVideosBtn) {
+            tabVideosBtn.addEventListener("click", async () => {
+                highlightLatestMode = false;
+                activeMediaTab = "video";
+                syncTabsUI();
+                await renderMediaSection();
+            });
+        }
+
+        if (voiceAssistantBtn) {
+            voiceAssistantBtn.addEventListener("click", toggleVoiceAssistant);
+        }
+
+        if ("speechSynthesis" in window && window.speechSynthesis) {
+            refreshVoicesList();
+            if (typeof window.speechSynthesis.addEventListener === "function") {
+                window.speechSynthesis.addEventListener("voiceschanged", refreshVoicesList);
+            } else {
+                window.speechSynthesis.onvoiceschanged = refreshVoicesList;
+            }
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            if ("speechSynthesis" in window && window.speechSynthesis) {
+                refreshVoicesList();
+            }
+            if (nameInput) {
+                nameInput.focus();
+            }
+        });
+    </script>
+</body>
+</html>

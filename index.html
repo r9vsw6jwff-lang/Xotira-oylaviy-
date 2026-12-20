@@ -2853,8 +2853,7 @@
             // Куда уходят вопросы к ИИ. Это бесплатный сервис без ключа.
             // Позже можно заменить на свой адрес (например, функцию Supabase), формат тот же, что у OpenAI.
             const AI_CONFIG = {
-                endpoint: 'https://text.pollinations.ai/openai',
-                model: 'openai',
+                endpoint: '/api/chat',
                 timeoutMs: 30000,
                 maxHistory: 20
             };
@@ -2981,10 +2980,7 @@
                     const res = await fetch(AI_CONFIG.endpoint, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            model: AI_CONFIG.model,
-                            messages: [{ role: 'system', content: SYSTEM_PROMPT }].concat(history)
-                        }),
+                        body: JSON.stringify({ system: SYSTEM_PROMPT, messages: history }),
                         signal: controller.signal
                     });
                     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -2992,7 +2988,8 @@
                     let reply;
                     if (type.includes('json')) {
                         const data = await res.json();
-                        reply = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) ||
+                        if (data && data.error && !data.reply) throw new Error(data.error);
+                        reply = (data && data.reply) || (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) ||
                                 (data && (data.content || data.text));
                     } else {
                         reply = await res.text();
@@ -3034,7 +3031,7 @@
                     bubble.classList.add('ai-error');
                     bubble.textContent = (err && err.name === 'AbortError')
                         ? 'ИИ слишком долго не отвечает. Попробуй ещё раз.'
-                        : 'Не получилось получить ответ от ИИ. Проверь интернет и попробуй ещё раз.';
+                        : 'Не получилось получить ответ от ИИ (' + ((err && err.message) || 'ошибка') + ').';
                     setStatus('Ошибка связи');
                 } finally {
                     busy = false;
